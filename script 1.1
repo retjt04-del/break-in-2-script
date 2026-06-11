@@ -1,0 +1,141 @@
+-- Загрузка новейшей библиотеки Rayfield с официального GitHub
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu'))()
+
+-- Создание главного окна софта
+local Window = Rayfield:CreateWindow({
+   Name = "BREAK IN 2 CHEATS",
+   LoadingTitle = "Загрузка интерфейса...",
+   LoadingSubtitle = "by GitHub Creator",
+   ConfigurationSaving = {
+      Enabled = false
+   },
+   KeySystem = false -- Без ключей и рекламы
+})
+
+-- СЕРВИСЫ
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local LocalPlayer = Players.LocalPlayer
+
+-- ТРЕКЕРЫ СОСТОЯНИЙ
+local infJump = false
+local noclip = false
+local autoFarm = false
+local espActive = false
+
+-- СОХРАНЕНИЕ СВЕТА
+local origShadows = Lighting.GlobalShadows
+local origBrightness = Lighting.Brightness
+local origAmbient = Lighting.Ambient
+local origOutdoor = Lighting.OutdoorAmbient
+local origTime = Lighting.ClockTime
+
+-- СКЛАДЫВАЕМ ВСЕ В ОДНУ ВКЛАДКУ
+local Tab = Window:CreateTab("Функции меню", 4483345998) -- Иконка
+
+-- 1. Переключатель прыжка
+Tab:CreateToggle({
+   Name = "Бесконечный прыжок",
+   CurrentValue = false,
+   Flag = "Toggle1",
+   Callback = function(Value)
+      infJump = Value
+   end,
+})
+
+UserInputService.JumpRequest:Connect(function()
+    if infJump and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+-- 2. Переключатель Noclip
+Tab:CreateToggle({
+   Name = "Noclip (Сквозь стены)",
+   CurrentValue = false,
+   Flag = "Toggle2",
+   Callback = function(Value)
+      noclip = Value
+   end,
+})
+
+RunService.Stepped:Connect(function()
+    if noclip and LocalPlayer.Character then
+        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+end)
+
+-- 3. Переключатель Света
+Tab:CreateToggle({
+   Name = "Fullbright (Без теней)",
+   CurrentValue = false,
+   Flag = "Toggle3",
+   Callback = function(Value)
+      if Value then
+          Lighting.GlobalShadows = false
+          Lighting.Brightness = 3
+          Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+          Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+          Lighting.ClockTime = 14
+      else
+          Lighting.GlobalShadows = origShadows
+          Lighting.Brightness = origBrightness
+          Lighting.Ambient = origAmbient
+          Lighting.OutdoorAmbient = origOutdoor
+          Lighting.ClockTime = origTime
+      end
+   end,
+})
+
+-- 4. Переключатель Авто-фарма
+Tab:CreateToggle({
+   Name = "Авто-фарм тренировок",
+   CurrentValue = false,
+   Flag = "Toggle4",
+   Callback = function(Value)
+      autoFarm = Value
+   end,
+})
+
+task.spawn(function()
+    while true do
+        if autoFarm and LocalPlayer.Character then
+            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+            task.wait(0.02)
+            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+        end
+        task.wait(0.05)
+    end
+end)
+
+-- 5. Кнопки Скорости
+Tab:CreateButton({
+   Name = "Скорость +5",
+   Callback = function()
+      local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+      if h then h.WalkSpeed = h.WalkSpeed + 5 end
+   end,
+})
+
+Tab:CreateButton({
+   Name = "Сбросить скорость (16)",
+   Callback = function()
+      local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+      if h then h.WalkSpeed = 16 end
+   end,
+})
+
+-- Сообщаем библиотеке, что загрузка окончена
+Rayfield:Notify({
+   Title = "Успешно!",
+   Content = "Ваше личное меню через GitHub запущено.",
+   Duration = 3,
+   Image = 4483345998,
+})
