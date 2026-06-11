@@ -1,0 +1,232 @@
+-- Загрузка красивой библиотеки интерфейса Orion с официального GitHub
+local OrionLib = loadstring(game:HttpGet(('https://githubusercontent.com')))()
+
+-- Создание главного окна меню
+local Window = OrionLib:MakeWindow({
+    Name = "BREAK IN 2 CHEATS", 
+    HidePremium = true, 
+    SaveConfig = false, 
+    IntroText = "Загрузка GUI..."
+})
+
+-- СЕРВИСЫ
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local LocalPlayer = Players.LocalPlayer
+
+-- ТРЕКЕРЫ СОСТОЯНИЙ (ВКЛ/ВЫКЛ)
+local infJump = false
+local noclip = false
+local autoFarm = false
+local espActive = false
+
+-- СОХРАНЕНИЕ СВЕТА ДЛЯ FULLBRIGHT
+local origShadows = Lighting.GlobalShadows
+local origBrightness = Lighting.Brightness
+local origAmbient = Lighting.Ambient
+local origOutdoor = Lighting.OutdoorAmbient
+local origTime = Lighting.ClockTime
+
+-- ========================================================
+-- ВКЛАДКА "ФУНКЦИИ"
+-- ========================================================
+local MainTab = Window:MakeTab({Name = "Функции", Icon = "rbxassetid://4483345998", PremiumOnly = false})
+
+-- 1. Бесконечный прыжок
+MainTab:AddToggle({
+    Name = "Бесконечный прыжок",
+    Default = false,
+    Callback = function(Value)
+        infJump = Value
+    end    
+})
+
+UserInputService.JumpRequest:Connect(function()
+    if infJump and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+-- 2. Noclip (Сквозь стены)
+MainTab:AddToggle({
+    Name = "Noclip (Сквозь стены)",
+    Default = false,
+    Callback = function(Value)
+        noclip = Value
+    end    
+})
+
+RunService.Stepped:Connect(function()
+    if noclip and LocalPlayer.Character then
+        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+end)
+
+-- 3. Fullbright (Яркий свет)
+MainTab:AddToggle({
+    Name = "Fullbright (Убрать тени)",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            Lighting.GlobalShadows = false
+            Lighting.Brightness = 3
+            Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+            Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+            Lighting.ClockTime = 14
+        else
+            Lighting.GlobalShadows = origShadows
+            Lighting.Brightness = origBrightness
+            Lighting.Ambient = origAmbient
+            Lighting.OutdoorAmbient = origOutdoor
+            Lighting.ClockTime = origTime
+        end
+    end    
+})
+
+-- 4. Авто-фарм (ЛКМ)
+MainTab:AddToggle({
+    Name = "Авто-фарм тренировок",
+    Default = false,
+    Callback = function(Value)
+        autoFarm = Value
+    end    
+})
+
+task.spawn(function()
+    while true do
+        if autoFarm and LocalPlayer.Character then
+            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+            task.wait(0.02)
+            VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+        end
+        task.wait(0.05)
+    end
+end)
+
+-- ========================================================
+-- ВКЛАДКА "ВИЗУАЛ (ESP)"
+-- ========================================================
+local VisualTab = Window:MakeTab({Name = "Визуал", Icon = "rbxassetid://4483345998", PremiumOnly = false})
+
+local function createDistanceUi(model, color, name)
+    if model:FindFirstChild("ESP_DistanceUi") then return end
+    local part = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Handle") or model:FindFirstChildOfClass("BasePart")
+    if not part then return end
+    
+    local b = Instance.new("BillboardGui", model)
+    b.Name = "ESP_DistanceUi"
+    b.AlwaysOnTop = true
+    b.Size = UDim2.new(0, 120, 0, 40)
+    b.StudsOffset = Vector3.new(0, 3, 0)
+    b.Adornee = part
+    
+    local l = Instance.new("TextLabel", b)
+    l.Size = UDim2.new(1, 0, 1, 0)
+    l.BackgroundTransparency = 1
+    l.TextColor3 = color
+    l.TextSize = 12
+    l.Font = Enum.Font.SourceSansBold
+    l.TextStrokeTransparency = 0
+    
+    task.spawn(function()
+        while model and model.Parent and b and b.Parent and espActive do
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                local dist = (LocalPlayer.Character.HumanoidRootPart.Position - part.Position).Magnitude
+                l.Text = name .. string.format("\n[%.0f Studs]", dist)
+            end
+            task.wait(0.5)
+        end
+    end)
+end
+
+VisualTab:AddToggle({
+    Name = "Включить ESP Подсветку",
+    Default = false,
+    Callback = function(Value)
+        espActive = Value
+        if not Value then
+            for _, obj in ipairs(Workspace:GetDescendants()) do
+                if obj:FindFirstChildOfClass("Highlight") then obj:FindFirstChildOfClass("Highlight"):Destroy() end
+                if obj:FindFirstChild("ESP_DistanceUi") then obj.ESP_DistanceUi:Destroy() end
+            end
+        end
+    end    
+})
+
+task.spawn(function()
+    while true do
+        if espActive then
+            pcall(function()
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character then
+                        local h = Instance.new("Highlight", p.Character)
+                        h.FillColor = Color3.fromRGB(0, 255, 100)
+                        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        createDistanceUi(p.Character, Color3.fromRGB(0, 255, 100), p.Name)
+                    end
+                end
+                
+                local itemsChecked = 0
+                for _, obj in ipairs(Workspace:GetDescendants()) do
+                    if not espActive then break end
+                    local nl = obj.Name:lower()
+                    
+                    if obj:IsA("Model") and obj:FindFirstChild("Humanoid") and not Players:GetPlayerFromCharacter(obj) then
+                        local h = Instance.new("Highlight", obj)
+                        h.FillColor = Color3.fromRGB(255, 0, 50)
+                        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        createDistanceUi(obj, Color3.fromRGB(255, 0, 50), "ВРАГ")
+                    elseif nl:find("fridge") or nl:find("pizza") or nl:find("vending") then
+                        local h = Instance.new("Highlight", obj)
+                        h.FillColor = Color3.fromRGB(255, 200, 0)
+                        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        createDistanceUi(obj, Color3.fromRGB(255, 200, 0), "ПРИПАСЫ")
+                    end
+                    
+                    itemsChecked = itemsChecked + 1
+                    if itemsChecked % 50 == 0 then task.wait() end
+                end
+            end)
+        end
+        task.wait(5)
+    end
+end)
+
+-- ========================================================
+-- ВКЛАДКА "НАСТРОЙКА СКОРОСТИ"
+-- ========================================================
+local SpeedTab = Window:MakeTab({Name = "Скорость", Icon = "rbxassetid://4483345998", PremiumOnly = false})
+
+SpeedTab:AddButton({
+    Name = "Скорость +5",
+    Callback = function()
+        local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if h then h.WalkSpeed = h.WalkSpeed + 5 end
+    end
+})
+
+SpeedTab:AddButton({
+    Name = "Сбросить скорость (16)",
+    Callback = function()
+        local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if h then h.WalkSpeed = 16 end
+    end
+})
+
+SpeedTab:AddButton({
+    Name = "Скорость -5",
+    Callback = function()
+        local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if h and h.WalkSpeed > 5 then h.WalkSpeed = h.WalkSpeed - 5 end
+    end
+})
+
+-- Инициализация интерфейса
+OrionLib:Init()
